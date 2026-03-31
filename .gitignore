@@ -1,0 +1,28 @@
+# Environments
+.env
+.env.local
+.env.*
+!.env.example
+
+# Node
+node_modules/
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+venv-*
+ENV/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Other
+git_status.txt
+git_remote.txt
+git_branch.txt
