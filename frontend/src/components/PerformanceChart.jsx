@@ -1,18 +1,15 @@
 import React from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const data = [
-  { name: '6/08', value: 0 },
-  { name: '6/12', value: 4000 },
-  { name: '6/16', value: 2000 },
-  { name: '6/20', value: 8000 },
-  { name: '6/24', value: 5000 },
-  { name: '6/28', value: 12000 },
-  { name: '7/01', value: 9500 },
-  { name: '7/05', value: 14000 },
-];
+export default function PerformanceChart({ data = [] }) {
+  if (!data || data.length === 0) {
+    return (
+      <div className="h-full w-full flex items-center justify-center text-slate-400 text-sm font-medium">
+        Loading chart data...
+      </div>
+    );
+  }
 
-export default function PerformanceChart() {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>

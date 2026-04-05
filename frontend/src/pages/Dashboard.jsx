@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import PerformanceChart from '../components/PerformanceChart';
 import AllocationChart from '../components/AllocationChart';
-import { TrendingUp, TrendingDown, Info, PieChart } from 'lucide-react';
+import { TrendingUp, TrendingDown, Info, PieChart, Loader2 } from 'lucide-react';
+import axios from 'axios';
+import { supabase } from '../lib/supabase';
 
 const mutualFunds = [
   { name: 'Aditya Birla Sun Life PSU Equity', category: 'Equity Sectoral / Thematic', return: '41.48%' },
@@ -11,8 +13,51 @@ const mutualFunds = [
 ];
 
 export default function Dashboard() {
+  const [chartData, setChartData] = useState([]);
+  const [marketStats, setMarketStats] = useState(null);
+  const [userHoldings, setUserHoldings] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchDashboardData() {
+      try {
+        setLoading(true);
+        // 1. Fetch User Holdings from Supabase
+        const { data: holdings, error: hError } = await supabase
+          .from('holdings')
+          .select('*');
+        
+        if (hError) {
+          console.warn("Holdings table might not exist yet:", hError);
+          setUserHoldings([]);
+        } else {
+          setUserHoldings(holdings || []);
+        }
+
+        // 2. Fetch market data for a benchmark if they have no holdings
+        const mainSymbol = (holdings && holdings.length > 0) ? holdings[0].symbol : 'RELIANCE.NS';
+
+        const [historyRes, statsRes] = await Promise.all([
+          axios.get(`http://localhost:8000/market/history/${mainSymbol}?period=1mo`),
+          axios.get(`http://localhost:8000/market/price/${mainSymbol}`)
+        ]);
+        
+        setChartData(historyRes.data);
+        setMarketStats(statsRes.data);
+      } catch (err) {
+        console.error("Failed to fetch dashboard data:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchDashboardData();
+  }, []);
+
+  const portfolioValue = userHoldings.length > 0 ? "Calculating..." : "₹0";
+  const totalReturns = userHoldings.length > 0 ? "Calculating..." : "₹0";
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl mx-auto font-outfit">
       <div className="flex flex-col lg:flex-row gap-6">
         
         {/* Left Column: Portfolio Overview & AI Intelligence */}
@@ -22,11 +67,15 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="card p-5 relative overflow-hidden group border-slate-200">
               <div className="relative z-10">
-                <h3 className="text-slate-500 text-sm font-medium mb-1">Portfolio Value</h3>
-                <div className="text-3xl font-bold text-slate-800 tracking-tight">₹1,465,600</div>
-                <div className="mt-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-100/50">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  +2.45% (<span className="opacity-80">Today</span>)
+                <h3 className="text-slate-500 text-sm font-medium mb-1 capitalize tracking-wide">Current Portfolio Value</h3>
+                <div className="text-3xl font-bold text-slate-800 tracking-tight">
+                  {portfolioValue}
+                </div>
+                <div className={`mt-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-bold border ${
+                  userHoldings.length > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-100/50' : 'bg-slate-50 text-slate-400 border-slate-100'
+                }`}>
+                  {userHoldings.length > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                  {userHoldings.length > 0 ? "+0.00%" : "0.00%"} (<span className="opacity-80 font-medium">Daily</span>)
                 </div>
               </div>
               <div className="absolute right-0 bottom-0 opacity-5 transform translate-x-4 translate-y-4 group-hover:scale-110 transition-transform duration-500">
@@ -36,11 +85,13 @@ export default function Dashboard() {
             
             <div className="card p-5 relative overflow-hidden group border-slate-200">
               <div className="relative z-10">
-                <h3 className="text-slate-500 text-sm font-medium mb-1">Total Returns</h3>
-                <div className="text-3xl font-bold text-slate-800 tracking-tight">₹324,500</div>
-                 <div className="mt-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-100/50">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  +14.2% (<span className="opacity-80">All Time</span>)
+                <h3 className="text-slate-500 text-sm font-medium mb-1 capitalize tracking-wide">Total Returns</h3>
+                <div className="text-3xl font-bold text-slate-800 tracking-tight">{totalReturns}</div>
+                 <div className={`mt-3 inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-bold border ${
+                  userHoldings.length > 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-100/50' : 'bg-slate-50 text-slate-400 border-slate-100'
+                }`}>
+                  {userHoldings.length > 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+                  {userHoldings.length > 0 ? "+0.00%" : "0.00%"} (<span className="opacity-80 font-medium">All Time</span>)
                 </div>
               </div>
               <div className="absolute right-0 bottom-0 opacity-5 transform translate-x-4 translate-y-4 group-hover:scale-110 transition-transform duration-500">
@@ -56,39 +107,55 @@ export default function Dashboard() {
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-blue-200 text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse shadow-[0_0_8px_rgba(96,165,250,0.8)]"></span>
-                      AIQuant Insights
+                      AIQuant Assistant
                     </h3>
                     <Info className="h-4 w-4 text-blue-300 cursor-pointer hover:text-white transition-colors" />
                   </div>
-                  <div className="text-[17px] font-semibold leading-snug tracking-tight">Daily drift analysis active</div>
+                  <div className="text-[17px] font-semibold leading-snug tracking-tight">
+                    {userHoldings.length > 0 ? "Analyzing your latest trade..." : "Welcome! Start trading to activate AI insights."}
+                  </div>
                 </div>
-                <div className="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 text-white backdrop-blur-sm text-xs font-medium w-fit border border-white/10 shadow-sm">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path></svg>
-                  Cautious Trading Personality
-                </div>
+                <button 
+                  onClick={() => window.location.href='/trading'}
+                  className="mt-4 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/10 text-white backdrop-blur-sm text-xs font-bold w-fit border border-white/20 shadow-sm hover:bg-white/20 transition-all uppercase tracking-wider"
+                >
+                  View Market Trends
+                </button>
               </div>
             </div>
           </div>
 
           {/* Chart Section */}
-          <div className="card p-5 flex flex-col justify-between shadow-sm border-slate-200">
+          <div className="card p-5 flex flex-col justify-between shadow-sm border-slate-200 min-h-[450px]">
             <div className="flex justify-between items-center mb-6">
                <div>
-                 <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                   Statistic Chart
+                 <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2 uppercase tracking-wide">
+                   {userHoldings.length > 0 ? "Portfolio Performance" : "Market Preview: RELIANCE"}
                  </h2>
-                 <p className="text-sm text-slate-500">Overall Portfolio Performance</p>
+                 <p className="text-sm text-slate-500 font-medium">
+                   {userHoldings.length > 0 ? "Your actual paper trading performance" : "Experience live market data with AIQuant"}
+                 </p>
                </div>
                <div className="flex bg-slate-100 rounded-lg p-1 border border-slate-200">
-                 {['Day', '5 day', '1 month', '6 month', '1 year'].map((tab, i) => (
-                    <button key={tab} className={`px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-md transition-all ${i === 1 ? 'bg-white text-blue-600 shadow-sm border border-slate-200/50' : 'text-slate-500 hover:text-slate-800'}`}>
+                 {['Day', '1 month', '6 month', '1 year'].map((tab) => (
+                    <button key={tab} className={`px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider rounded-md transition-all ${tab === '1 month' ? 'bg-white text-blue-600 shadow-sm border border-slate-200/50' : 'text-slate-500 hover:text-slate-800'}`}>
                       {tab}
                     </button>
                  ))}
                </div>
             </div>
-            <div className="h-72 w-full">
-               <PerformanceChart />
+            
+            <div className="flex-1 w-full flex items-center justify-center">
+              {loading ? (
+                <div className="flex flex-col items-center gap-3">
+                  <Loader2 className="h-8 w-8 text-blue-500 animate-spin" />
+                  <span className="text-sm text-slate-400 font-bold uppercase tracking-widest">Waking up AIQuant...</span>
+                </div>
+              ) : (
+                <div className="h-72 w-full">
+                   <PerformanceChart data={chartData} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -96,102 +163,68 @@ export default function Dashboard() {
 
         {/* Right Column: Allocation */}
         <div className="lg:w-1/3 space-y-6">
-           <div className="card p-5 h-full flex flex-col shadow-sm border-slate-200">
+           <div className="card p-5 h-full flex flex-col shadow-sm border-slate-200 min-h-[450px]">
              <div className="flex items-center justify-between mb-4">
-               <h2 className="text-lg font-bold text-slate-800">Allocation</h2>
-               <button className="text-slate-400 hover:text-blue-600 transition-colors bg-slate-50 p-1.5 rounded-lg border border-slate-100">
-                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
-               </button>
-             </div>
-             
-             <div className="h-[210px] w-full relative mb-6">
-               <AllocationChart />
-               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-1">
-                 <span className="text-xl font-bold text-slate-800">₹1.4M</span>
-                 <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400">Invested</span>
+               <h2 className="text-lg font-bold text-slate-800 uppercase tracking-wide">Allocation</h2>
+               <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                 <PieChart className="h-4 w-4 text-slate-400" />
                </div>
              </div>
              
-             <div className="space-y-2.5 mt-auto flex-1">
-                <div className="flex justify-between items-center text-sm p-2 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer">
-                  <div className="flex items-center gap-3"><div className="w-3.5 h-3.5 rounded bg-[#1e3a8a] shadow-sm"></div><span className="text-slate-700 font-semibold">Equity Funds</span></div>
-                  <span className="font-bold text-slate-800">35%</span>
-                </div>
-                <div className="flex justify-between items-center text-sm p-2 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer">
-                  <div className="flex items-center gap-3"><div className="w-3.5 h-3.5 rounded bg-[#2563eb] shadow-sm"></div><span className="text-slate-700 font-semibold">Small Cap</span></div>
-                  <span className="font-bold text-slate-800">25%</span>
-                </div>
-                <div className="flex justify-between items-center text-sm p-2 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer">
-                  <div className="flex items-center gap-3"><div className="w-3.5 h-3.5 rounded bg-[#3b82f6] shadow-sm"></div><span className="text-slate-700 font-semibold">Large Cap</span></div>
-                  <span className="font-bold text-slate-800">20%</span>
-                </div>
-                <div className="flex justify-between items-center text-sm p-2 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer">
-                  <div className="flex items-center gap-3"><div className="w-3.5 h-3.5 rounded bg-[#93c5fd] shadow-sm"></div><span className="text-slate-700 font-semibold">Mid Cap</span></div>
-                  <span className="font-bold text-slate-800">15%</span>
-                </div>
-                <div className="flex justify-between items-center text-sm p-2 rounded-lg hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 cursor-pointer">
-                  <div className="flex items-center gap-3"><div className="w-3.5 h-3.5 rounded bg-[#dbeafe] shadow-sm"></div><span className="text-slate-700 font-semibold">Debt / Bonds</span></div>
-                  <span className="font-bold text-slate-800">5%</span>
-                </div>
-             </div>
+             {userHoldings.length > 0 ? (
+               <>
+                 <div className="h-[210px] w-full relative mb-6">
+                   <AllocationChart />
+                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none mt-1">
+                     <span className="text-xl font-bold text-slate-800">{portfolioValue}</span>
+                     <span className="text-[10px] uppercase font-bold tracking-widest text-slate-400">Total</span>
+                   </div>
+                 </div>
+                 <div className="space-y-2.5 mt-auto flex-1">
+                    {/* Dynamic holdings will go here */}
+                 </div>
+               </>
+             ) : (
+               <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4">
+                 <div className="p-4 bg-slate-50 rounded-full border border-slate-100">
+                    <TrendingUp className="h-8 w-8 text-slate-300" />
+                 </div>
+                 <div>
+                   <h4 className="font-bold text-slate-700 mb-1 leading-tight">No Holdings Yet</h4>
+                   <p className="text-xs text-slate-500 font-medium">Your portfolio allocation will appear here once you place your first trade.</p>
+                 </div>
+                 <button 
+                  onClick={() => window.location.href='/trading'}
+                  className="w-full bg-blue-600 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-widest shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all active:scale-[0.98]"
+                 >
+                   Start Paper Trading
+                 </button>
+               </div>
+             )}
            </div>
         </div>
       </div>
 
-      {/* Mutual Funds List (Bottom Section) */}
+      {/* Modern Transactions / Watchlist Section */}
       <div className="card shadow-sm overflow-hidden border-slate-200">
-        <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white">
+        <div className="p-6 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white">
            <div className="flex items-center gap-3">
-             <h2 className="text-lg font-bold text-slate-800">Mutual Funds</h2>
-             <span className="px-2.5 py-1 pb-0.5 text-[10px] font-bold uppercase tracking-wide bg-blue-50 text-blue-600 rounded-md border border-blue-100">Current Invested</span>
+             <h2 className="text-lg font-extrabold text-slate-800 uppercase tracking-tighter italic">Recent Activity</h2>
+             <span className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest bg-blue-50 text-blue-600 rounded-lg border border-blue-100">Simulated</span>
            </div>
-           <div className="flex gap-2 w-full sm:w-auto">
-             <div className="relative flex-1 sm:w-64">
-               <input type="text" placeholder="Search funds..." className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium" />
-               <svg xmlns="http://www.w3.org/2000/svg" className="h-[18px] w-[18px] absolute left-3 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-             </div>
-             <button className="p-2.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors shadow-sm bg-white">
-               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-             </button>
-           </div>
+           <button className="text-xs font-bold text-blue-600 underline">View Full Journal</button>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-left whitespace-nowrap">
-            <thead className="text-[11px] font-bold text-slate-400 uppercase tracking-widest bg-slate-50/50 border-b border-slate-100">
-              <tr>
-                <th scope="col" className="px-6 py-4">Name</th>
-                <th scope="col" className="px-6 py-4">Equity/Rank</th>
-                <th scope="col" className="px-6 py-4">% Returns</th>
-                <th scope="col" className="px-6 py-4 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100/80">
-              {mutualFunds.map((fund, idx) => (
-                <tr key={idx} className="hover:bg-slate-50/80 transition-colors group cursor-pointer bg-white">
-                  <td className="px-6 py-4.5 font-bold text-slate-700 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-blue-50 flex items-center justify-center text-blue-600 font-bold border border-blue-200 shadow-sm relative overflow-hidden">
-                      {fund.name.charAt(0)}
-                      <div className="absolute inset-0 bg-white/20"></div>
-                    </div>
-                    {fund.name}
-                  </td>
-                  <td className="px-6 py-4.5 text-slate-500 font-medium flex items-center gap-2">
-                    {fund.category}
-                    {idx < 2 && <span className="flex text-amber-400 drop-shadow-sm">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                    </span>}
-                  </td>
-                  <td className="px-6 py-4.5 text-slate-800 font-bold">{fund.return}</td>
-                  <td className="px-6 py-4.5 text-right">
-                    <button className="p-1.5 rounded-md text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        
+        {userHoldings.length > 0 ? (
+          <div className="overflow-x-auto">
+             {/* Transaction table logic */}
+          </div>
+        ) : (
+          <div className="p-20 flex flex-col items-center justify-center text-center space-y-4">
+            <p className="text-slate-400 text-sm font-bold uppercase tracking-widest font-outfit">Your trading history is empty</p>
+            <div className="h-px w-20 bg-slate-100"></div>
+          </div>
+        )}
       </div>
     </div>
   );

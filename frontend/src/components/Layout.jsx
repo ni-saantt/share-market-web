@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import React from 'react';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   Home, PieChart, TrendingUp, Settings, FileText, Bell, 
-  BarChart2, Star, CreditCard, User, Search
+  BarChart2, Star, CreditCard, User, Search, LogOut
 } from 'lucide-react';
-import AuthModal from './AuthModal';
 import { useAuth } from '../contexts/AuthContext';
+import GlobalSearch from './GlobalSearch';
+import MarketStrip from './MarketStrip';
 
 const sidebarLinks = [
   { name: 'Dashboard', path: '/', icon: Home },
@@ -26,13 +27,18 @@ const bottomNavLinks = [
 
 export default function Layout() {
   const location = useLocation();
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const navigate = useNavigate();
   const { user, signOut } = useAuth();
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
 
   return (
     <div className="flex h-screen bg-[var(--color-background)]">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 border-r border-slate-200 bg-white shadow-[2px_0_8px_-4px_rgba(0,0,0,0.1)] z-10">
+      <aside className="hidden md:flex flex-col w-64 border-r border-slate-200 bg-white shadow-[2px_0_8px_-4px_rgba(0,0,0,0.1)] z-10 font-outfit">
         <div className="p-6">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <div className="bg-blue-600 text-white p-1.5 rounded-lg">
@@ -63,17 +69,23 @@ export default function Layout() {
             );
           })}
         </nav>
-        <div className="p-6 border-t border-slate-100 flex items-center justify-between text-slate-500">
+        <div className="p-6 border-t border-slate-100">
           {user ? (
-            <button onClick={() => signOut()} className="flex items-center gap-3 hover:text-slate-800 transition-colors w-full text-left">
-               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-               <span className="font-medium">Log out</span>
+            <button 
+              onClick={handleLogout} 
+              className="flex items-center gap-3 text-slate-500 hover:text-rose-600 transition-colors w-full text-left p-2 rounded-lg hover:bg-rose-50"
+            >
+               <LogOut className="h-5 w-5" />
+               <span className="font-bold text-sm">Log out</span>
             </button>
           ) : (
-            <button onClick={() => setIsAuthOpen(true)} className="flex items-center gap-3 hover:text-slate-800 transition-colors w-full text-left">
-               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
-               <span className="font-medium">Sign in / Register</span>
-            </button>
+            <Link 
+              to="/login" 
+              className="flex items-center gap-3 text-blue-600 hover:bg-blue-50 transition-colors w-full text-left p-2 rounded-lg font-bold text-sm"
+            >
+               <User className="h-5 w-5" />
+               <span>Sign In</span>
+            </Link>
           )}
         </div>
       </aside>
@@ -95,46 +107,37 @@ export default function Layout() {
         </header>
 
         {/* Desktop Header */}
-        <header className="hidden md:flex items-center justify-between px-8 py-4 bg-white/60 backdrop-blur-md border-b border-slate-200 sticky top-0 z-20">
-          <div className="flex-1 max-w-xl">
-             <div className="relative group">
-                <input 
-                  type="text" 
-                  placeholder="Search stocks, mutual funds..." 
-                  className="w-full pl-11 pr-4 py-2.5 rounded-full border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm group-hover:border-blue-300"
-                />
-                <div className="absolute left-4 top-3 text-slate-400">
-                  <Search className="h-5 w-5" />
-                </div>
-             </div>
+        <header className="hidden md:flex items-center justify-between px-8 py-4 bg-white border-b border-slate-200 sticky top-0 z-40 font-outfit">
+          <div className="flex-1">
+             <GlobalSearch />
           </div>
-          <div className="flex items-center gap-5">
-             <div className="flex items-center gap-2 text-sm text-slate-500 bg-slate-50 px-3 py-1.5 rounded-full border border-slate-200">
-               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <div className="flex items-center gap-5 ml-8">
+             <div className="flex items-center gap-2 text-[11px] font-black tracking-widest text-slate-400 bg-slate-50 px-4 py-2 rounded-full border border-slate-200 uppercase">
                <span>{new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
              </div>
-             <button className="p-2.5 rounded-full hover:bg-slate-100 relative transition-colors bg-white border border-slate-200 shadow-sm">
-               <Bell className="h-4 w-4 text-slate-600" />
-               <span className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full bg-red-500 border-2 border-white"></span>
+             <button className="p-2.5 rounded-xl hover:bg-slate-100 relative transition-colors bg-white border border-slate-200 shadow-sm group">
+               <Bell className="h-4 w-4 text-slate-600 group-hover:text-blue-600" />
+               <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-red-500 border border-white"></span>
              </button>
-             <div className="flex items-center gap-3 cursor-pointer pl-2 border-l border-slate-200" onClick={() => !user && setIsAuthOpen(true)}>
-               <img src={`https://ui-avatars.com/api/?name=${user?.user_metadata?.full_name || user?.email || 'Guest'}&background=eff6ff&color=2563eb`} className="h-9 w-9 rounded-full border border-slate-200" alt="Profile" />
+             <div className="flex items-center gap-3 cursor-pointer pl-4 border-l border-slate-200" onClick={() => !user && navigate('/login')}>
+               <img src={`https://ui-avatars.com/api/?name=${user?.user_metadata?.full_name || user?.email || 'Guest'}&background=eff6ff&color=2563eb`} className="h-9 w-9 rounded-xl border border-slate-200" alt="Profile" />
                <div className="flex flex-col">
-                 <span className="text-sm font-semibold text-slate-800 leading-tight">
+                 <span className="text-sm font-bold text-slate-800 leading-tight">
                    {user ? (user.user_metadata?.full_name || user.email.split('@')[0]) : 'Guest User'}
                  </span>
-                 <span className="text-[11px] text-slate-500">{user ? 'PRO' : 'Sign In'}</span>
+                 <span className="text-[10px] text-blue-600 uppercase font-black tracking-tighter">{user ? 'PRO MEMBER' : 'Sign In'}</span>
                </div>
              </div>
           </div>
         </header>
 
+        {/* Market Indices Strip */}
+        <MarketStrip />
+
         <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8 bg-[#f8fafc]">
           <Outlet />
         </div>
       </main>
-
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
 
       {/* Mobile Bottom Nav */}
       <nav className="md:hidden fixed bottom-0 w-full bg-white border-t border-slate-200 flex justify-around items-center px-1 z-50 pb-safe pt-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
